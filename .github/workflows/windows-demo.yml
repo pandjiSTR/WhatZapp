@@ -1,0 +1,51 @@
+name: WhatZapp Windows demo
+
+on:
+  push:
+    branches: [demo/windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build offline demo using rust-toolchain.toml
+        env:
+          CARGO_INCREMENTAL: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --locked --features demo --bin zapfast --target $env:TARGET
+
+      - name: Check demo support and package Windows files
+        shell: pwsh
+        run: |
+          $binary = "target/$env:TARGET/debug/zapfast.exe"
+          ./packaging/windows/check-runtime.ps1 -Binary $binary
+          $help = & $binary --help
+          if ($LASTEXITCODE -ne 0 -or !($help -match '^\s+--demo(\s|$)')) {
+            throw 'Missing offline demo option'
+          }
+          New-Item -ItemType Directory -Path dist/demo -Force
+          Copy-Item $binary, LICENSE, THIRD-PARTY-NOTICES.md dist/demo
+          '@start "" "%~dp0zapfast.exe" --demo' | Set-Content -Encoding ascii 'dist/demo/WhatZapp Demo.cmd'
+          Get-FileHash $binary -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WhatZapp-demo-windows-x64
+          path: dist/demo/
+          if-no-files-found: error
+          retention-days: 14
