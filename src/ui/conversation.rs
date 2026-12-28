@@ -244,6 +244,7 @@ fn pin_banner(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
         Vec2::splat(PIN_ICON),
     );
     theme::paint_icon(ui, Icon::Pin, icon, 14.0, palette.accent);
+    let private_pin = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
     let text_left = icon_left + PIN_ICON + 8.0;
     let text_width = (bar.right() - PIN_ROW_INSET - text_left).max(1.0);
     let label = widgets::line(
@@ -259,6 +260,14 @@ fn pin_banner(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
         pos2(text_left, bar.center().y - label.size().y / 2.0),
         palette.text,
     );
+    if let Some(mark) = private_pin {
+        mark.bubble(
+            ui,
+            bar.with_min_x(text_left),
+            palette.panel,
+            palette.secondary,
+        );
+    }
     theme::reveal_focus(&response);
     let described = crate::i18n::gettext(app.locale, "Pinned message {index} of {count}: {text}")
         .replace("{index}", &(shown + 1).to_string())
@@ -295,7 +304,7 @@ fn empty(app: &mut App, ui: &mut egui::Ui) {
     ui.painter().bidi_text(
         center,
         Align2::CENTER_CENTER,
-        "ZapFast",
+        "WhatZapp",
         theme::bold(24.0),
         palette.text,
     );
@@ -2832,6 +2841,7 @@ fn reply_strip(app: &mut App, ui: &mut egui::Ui, quoted: &Message) {
         ui.painter()
             .rect_filled(place(0.0, 3.0, row.height()), 2.0, palette.accent);
         let button = place(row.width() - row.height(), row.height(), row.height());
+        let private_quote = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
         let mut end = row.width() - row.height() - 6.0;
         if has_reply_picture(quoted) {
             end -= REPLY_PICTURE;
@@ -2860,6 +2870,14 @@ fn reply_strip(app: &mut App, ui: &mut egui::Ui, quoted: &Message) {
             };
             line.paint(ui, pos2(x, y), *colour);
             y += line.size().y + 1.0;
+        }
+        if let Some(mark) = private_quote {
+            mark.bubble(
+                ui,
+                place(start, row.width() - start - row.height(), row.height()),
+                palette.panel,
+                palette.secondary,
+            );
         }
         #[cfg(test)]
         ui.ctx()

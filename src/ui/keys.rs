@@ -2896,15 +2896,22 @@ mod tests {
     #[test]
     fn screen_privacy_shortcut_leaves_plain_print_alone() {
         let (_root, mut app, _) = app_with_chats(1);
-        let ctx = egui::Context::default();
-        assert!(press(&mut app, &ctx, Key::P, Modifiers::COMMAND));
-        assert!(!press(
+        // press() emits a key-down without releasing it. Use a fresh context
+        // for the first modified P so it is not a repeat of plain Ctrl+P.
+        assert!(press(
             &mut app,
-            &ctx,
+            &egui::Context::default(),
             Key::P,
-            Modifiers::COMMAND | Modifiers::SHIFT
+            Modifiers::COMMAND
         ));
+        assert!(!app.actions.contains(&Action::ToggleScreenPrivacy));
+        let ctx = egui::Context::default();
+        let shortcut = Modifiers::COMMAND | Modifiers::SHIFT;
+        assert!(!press(&mut app, &ctx, Key::P, shortcut));
         assert!(app.actions.contains(&Action::ToggleScreenPrivacy));
+        app.actions.clear();
+        assert!(!press(&mut app, &ctx, Key::P, shortcut));
+        assert!(!app.actions.contains(&Action::ToggleScreenPrivacy));
     }
 
     #[test]

@@ -60,9 +60,9 @@ pub enum Stop {
     /// The Calls page's Missed chip.
     Missed,
     Unread,
-    Private,
     Favorites,
     Groups,
+    Private,
     Channels,
     /// One chip in the label row, by its position among the labels.
     Label(u8),

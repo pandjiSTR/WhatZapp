@@ -1,5 +1,31 @@
 # Developing with the demo
 
+## WhatZapp on Windows
+
+The `demo/windows` branch builds a Windows x64 preview on push. Download
+`WhatZapp-demo-windows-x64` from its Actions run and extract the ZIP.
+Open **WhatZapp Demo.cmd** to use the offline group conversation and a
+second sample account. Opening `zapfast.exe` directly without arguments
+starts the normal client and uses ZapFast's regular data locations.
+
+The preview uses a development build with the original package name.
+The launcher passes `--demo --demo-page whatzapp,accounts-closed`. Use
+these commands from the extracted directory to compare the same chat
+and test screen privacy without linking a phone.
+
+```powershell
+.\zapfast.exe --demo --demo-page whatzapp,light
+.\zapfast.exe --demo --demo-page whatzapp,screen-privacy
+.\zapfast.exe --demo --demo-page whatzapp,accounts
+```
+
+Choose the eye in the chat list header or press Ctrl+Shift+P. In
+Settings, search for “Reveal on hover” to turn off pointer previews.
+The demo uses disposable settings, so those changes last one session.
+The system tray is only available in a normal session.
+
+## Building from source
+
 The `demo` feature builds ZapFast with offline sample chats, for development,
 screenshots, and recorded tours. `AGENTS.md` describes the architecture and
 the rules for changes; `CONTRIBUTING.md` lists the checks.

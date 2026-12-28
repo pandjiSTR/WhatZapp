@@ -75,6 +75,80 @@ fn sample_map() -> Vec<u8> {
     bytes
 }
 
+const GROUP_MEMBERS: [(&str, &str); 3] = [
+    ("491701111111@s.whatsapp.net", "Jonas"),
+    ("491702222222@s.whatsapp.net", "Mira"),
+    ("491703333333@s.whatsapp.net", "Tom"),
+];
+
+/// A compact group chat for the WhatZapp desktop preview. Only demo fixtures
+/// are touched. The normal demo and existing tours keep their original data.
+fn whatzapp_sample(app: &mut App) {
+    let id = SAMPLES[1].id;
+    let [jonas, mira, tom] = GROUP_MEMBERS;
+    let me = (ME, "");
+    let lines = [
+        (mira, "Besok jadi kumpul?"),
+        (mira, "Aku bisa datang jam setengah tujuh."),
+        (tom, "Jadi! Ruangnya sudah dipesan."),
+        (me, "Kita ketemu di depan dulu aja"),
+        (me, "Nanti masuk bareng"),
+        (jonas, "Oke, aku bawa laptop sama kabel HDMI."),
+        (jonas, "Ada yang bisa bawa adaptor USB-C?"),
+        (me, "Aku punya satu"),
+        (me, "Sekalian bawa colokan tambahan ya"),
+        (mira, "Sip. Mau pesan kopi juga? ☕"),
+        (tom, "Aku es kopi susu satu, makasih!"),
+        (me, "Aku ikut, tanpa gula ya"),
+        (me, "Sampai ketemu besok 👋"),
+    ];
+    let now = crate::util::now();
+    let rows = lines
+        .iter()
+        .enumerate()
+        .map(|(i, &((sender, name), text))| {
+            let own = sender == ME;
+            let mut row = message(
+                id,
+                &format!("whatzapp-{i}"),
+                own,
+                now - (lines.len() - i) as i64 * 48,
+                Content::text(text),
+            );
+            if !own {
+                row.sender = sender.to_owned();
+                row.sender_name = Some(name.to_owned());
+            }
+            row
+        })
+        .collect::<Vec<_>>();
+    if let Some(chat) = app.chats.iter_mut().find(|chat| chat.id == id)
+        && let Some(last) = rows.last()
+    {
+        chat.unread = 0;
+        chat.last_activity = last.timestamp;
+        chat.last = Some(crate::model::LastMessage {
+            labelled: last.content.labelled(),
+            missed_call: false,
+            from_me: last.from_me,
+            sender: last.sender.clone(),
+            sender_name: last.sender_name.clone(),
+            summary: last.summary(),
+            full: last.content.full_summary(),
+            status: last.status,
+        });
+    }
+    let conversation = app.conversations.entry(id.into()).or_default();
+    conversation.messages = rows;
+    conversation.complete = true;
+    app.open_chat = Some(id.into());
+    app.typing.clear();
+    app.scroll_to_bottom = true;
+    app.settings.theme = ThemeChoice::Dark;
+    app.settings.show_shortcut_hints = false;
+    app.settings.sidebar_width = 416.0;
+}
+
 const SAMPLES: &[Sample] = &[
     Sample {
         id: "393331234567@s.whatsapp.net",
@@ -503,11 +577,7 @@ pub fn populate(app: &mut App) {
     app.chats.clear();
     app.conversations.clear();
     let now = crate::util::now();
-    let group_members = [
-        ("491701111111@s.whatsapp.net", "Jonas"),
-        ("491702222222@s.whatsapp.net", "Mira"),
-        ("491703333333@s.whatsapp.net", "Tom"),
-    ];
+    let group_members = GROUP_MEMBERS;
     for (id, name) in group_members {
         app.contacts.insert(
             id.to_owned(),
@@ -2884,6 +2954,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
     };
     for part in page.split(',').map(str::trim) {
         match part {
+            "whatzapp" => whatzapp_sample(app),
             "history-date" => history_date_sample(app),
             "chat" | "" => {}
             "blocked" | "blocked-contacts" | "block-confirm" => {
@@ -30454,7 +30525,7 @@ mod tests {
                     })
                     .expect("the field publishes its text's place");
                 if text.is_empty() {
-                    let (_, _, hint) = painted_ink(&shapes, "Search")
+                    let (_, _, hint) = painted_ink(&shapes, "Search or start a new chat")
                         .into_iter()
                         .find(|(_, _, rect)| pill.contains(rect.center()))
                         .expect("the hint is painted in the field");
@@ -31704,9 +31775,9 @@ mod tests {
                 Stop::Search,
                 Stop::All,
                 Stop::Unread,
-                Stop::Private,
                 Stop::Favorites,
                 Stop::Groups,
+                Stop::Private,
                 Stop::Channels,
             ];
             assert_eq!(
@@ -34991,6 +35062,31 @@ mod rail_tests {
             texts(&clipped.shape, &mut drawn);
         }
         drawn
+    }
+
+    #[test]
+    fn screen_privacy_hides_and_reveals_one_demo_message_at_a_time() {
+        let (mut app, ctx) = open("whatzapp", false);
+        let size = egui::vec2(1180.0, 780.0);
+        let painted =
+            |strings: &[String], text: &str| strings.iter().any(|line| line.contains(text));
+        let last = "Sampai ketemu besok";
+        let other = "tanpa gula";
+        let before = frame_at(&mut app, &ctx, size, vec![]);
+        assert!(painted(&before, last) && painted(&before, other));
+        let button = stop_rect(&ctx, Stop::ScreenPrivacy).unwrap();
+        click(&mut app, &ctx, size.x, button.center());
+        assert!(app.settings.screen_privacy);
+        let masked = frame_at(&mut app, &ctx, size, vec![]);
+        assert!(!painted(&masked, last) && !painted(&masked, other));
+        assert!(!painted(&masked, SAMPLES[1].name));
+        let bubble = crate::ui::conversation::bubble_id(SAMPLES[1].id, "whatzapp-12");
+        let at = recorded(&ctx, bubble.with("rect")).unwrap().center();
+        let hover = frame_at(&mut app, &ctx, size, vec![egui::Event::PointerMoved(at)]);
+        assert!(painted(&hover, last) && !painted(&hover, other));
+        app.settings.privacy_hover = false;
+        let hidden = frame_at(&mut app, &ctx, size, vec![egui::Event::PointerMoved(at)]);
+        assert!(!painted(&hidden, last));
     }
 
     /// The demo on `page`, laid out wide, in the macOS chrome when `macos`.

@@ -387,7 +387,7 @@ fn show_list_button(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     );
 }
 
-/// One destination: its icon on a rounded plate, lit as the selected chat
+/// One destination: its icon on a circular plate, lit as the selected chat
 /// row is while the window shows it, with its name and shortcut in the
 /// tooltip, in a cell `height` points tall.
 fn destination_button(

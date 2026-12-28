@@ -439,7 +439,7 @@ const HEADER_ICON: f32 = 22.0;
 const LIST_HEADER_MIN_CONTENT: f32 = 230.0;
 
 /// The buttons on the right of the chat list header, rightmost first, as
-/// `header_button_row` draws them: New chat, and Hide the chat list unless
+/// `header_button_row` draws them: screen privacy, New chat and Hide the chat list unless
 /// the window is narrow. Calls, Starred and Settings are in the rail beside
 /// the list. The title before them measures its room from the same list.
 ///
@@ -2038,7 +2038,12 @@ pub(super) fn person_row(
     detail: Option<&str>,
     selected: bool,
 ) -> egui::Response {
-    super::mirror::row(ui, |ui| person_row_ltr(app, ui, id, name, detail, selected))
+    let mark = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
+    let response = super::mirror::row(ui, |ui| person_row_ltr(app, ui, id, name, detail, selected));
+    if let Some(mark) = mark {
+        mark.row(ui, response.rect, &app.palette, selected);
+    }
+    response
 }
 
 fn person_row_ltr(

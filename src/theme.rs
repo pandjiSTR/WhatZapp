@@ -249,10 +249,7 @@ impl Palette {
         }
     }
 
-    /// The navigation rail stays distinct from the list,
-    /// so the two read as separate columns without a line between them. A
-    /// translucent sidebar darkens the same way, with a little more of it
-    /// opaque.
+    /// Separate the rail from the list even when the sidebar is translucent.
     pub fn rail(&self) -> Color32 {
         let sidebar = self.sidebar();
         // The graphite rail is slightly lighter than the near-black chat list.

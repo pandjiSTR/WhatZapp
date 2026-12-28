@@ -26,12 +26,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         id: dependencies
         with:
           path: target
           key: windows-demo-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
       - name: Build offline demo using rust-toolchain.toml
+        id: build
         run: cargo build --locked --features demo --bin zapfast --target $env:TARGET
 
       - name: Check demo support and package Windows files
@@ -45,7 +46,7 @@ jobs:
           }
           New-Item -ItemType Directory -Path dist/demo -Force
           Copy-Item $binary, LICENSE, THIRD-PARTY-NOTICES.md dist/demo
-          '@start "" "%~dp0zapfast.exe" --demo --demo-page dark,accounts-closed' | Set-Content -Encoding ascii 'dist/demo/WhatZapp Demo.cmd'
+          '@start "" "%~dp0zapfast.exe" --demo --demo-page whatzapp,accounts-closed' | Set-Content -Encoding ascii 'dist/demo/WhatZapp Demo.cmd'
           Get-FileHash $binary -Algorithm SHA256 | Format-List
 
       - uses: actions/upload-artifact@v7
@@ -55,7 +56,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: ${{ !cancelled() && steps.dependencies.outputs.cache-hit != 'true' && hashFiles('target/.rustc_info.json') != '' }}
         with:
           path: target
@@ -66,4 +67,19 @@ jobs:
       - name: Screen privacy checks
         run: cargo test --locked --lib --features demo screen_privacy
       - name: All demo and layout tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo test --locked --all-targets --all-features
+      - name: Default tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cargo test --locked --all-targets
+      - name: Lint default features
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Lint all features
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Rustdoc
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --all-features --no-deps

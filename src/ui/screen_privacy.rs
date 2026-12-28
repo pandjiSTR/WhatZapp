@@ -123,9 +123,9 @@ impl Paint {
 fn soft(painter: &egui::Painter, rect: Rect, color: Color32) {
     let blur = egui::epaint::Shadow {
         offset: [0, 0],
-        blur: 12,
+        blur: 9,
         spread: 0,
-        color: color.gamma_multiply(0.44),
+        color: color.gamma_multiply(0.35),
     };
     painter.add(blur.as_shape(rect, egui::CornerRadius::from(rect.height() / 2.0)));
 }
@@ -143,7 +143,7 @@ mod tests {
                 privacy_hover: false,
                 ..Default::default()
             };
-            let out = ctx.run_ui(Default::default(), |ui| {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
                 let mark = Mask::from_settings(&settings).begin(ui);
                 let rect = Rect::from_min_size(pos2(50.0, 50.0), vec2(120.0, 40.0));
                 ui.painter().rect_filled(rect, 0.0, Color32::RED);
@@ -151,6 +151,7 @@ mod tests {
                     mark.bubble(ui, rect, Color32::BLACK, Color32::WHITE);
                 }
             });
+            out.textures_delta.clear();
             let visible = out
                 .shapes
                 .iter()

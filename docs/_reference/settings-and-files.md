@@ -296,6 +296,16 @@ Settings opens.
 
 **Privacy**
 
+- **Screen privacy** in WhatZapp masks chat rows, the open chat's
+  identity, message bubbles and account names in the switcher. Toggle
+  it with the eye in the chat list header, Ctrl+Shift+P (Cmd+Shift+P on
+  macOS) or **Toggle screen privacy** in the tray.
+- **Reveal on hover** lets the pointer reveal a single masked item
+  while the app has focus. Turn it off before sharing the screen if you
+  want items to stay masked under the pointer. This is a visual aid.
+  Drafts, menus, calls, separate media viewers, contact details and
+  notifications can still show sensitive information. App lock and
+  notification previews have separate settings.
 - **Send read receipts**: the blue ticks others see, subject to the account
   setting below. When account read receipts are off, read ticks are also hidden
   on outgoing direct messages in the conversation, chat list, and Message info,
