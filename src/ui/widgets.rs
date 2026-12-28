@@ -1277,7 +1277,7 @@ pub fn search_field(
     hint: &str,
     width: f32,
 ) -> egui::Response {
-    let height = 34.0;
+    let height = 40.0;
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let has_focus = ui.memory(|memory| memory.has_focus(id));
     // Over a vibrant window's material, a tint that lets it show through.
@@ -1305,7 +1305,7 @@ pub fn search_field(
             rect.right() - inset
         }
     };
-    let icon_rect = Rect::from_center_size(pos2(start_x(18.0), rect.center().y), Vec2::splat(16.0));
+    let icon_rect = Rect::from_center_size(pos2(start_x(22.0), rect.center().y), Vec2::splat(16.0));
     Icon::Search
         .image(palette.secondary, 16.0)
         .paint_at(ui, icon_rect);
@@ -1321,8 +1321,8 @@ pub fn search_field(
     let middle = paint::cap_middle(ui.ctx(), &probe);
     let top = fastframe_text::snap_to_pixels(rect.center().y - middle, ui.ctx().pixels_per_point());
     let field_rect = Rect::from_min_max(
-        pos2(start_x(34.0).min(end_x(30.0)), top),
-        pos2(start_x(34.0).max(end_x(30.0)), top + line_height),
+        pos2(start_x(42.0).min(end_x(30.0)), top),
+        pos2(start_x(42.0).max(end_x(30.0)), top + line_height),
     );
     // The editor is one line tall now; the rest of the pill still focuses
     // it, as it did when the editor filled the pill. Registered first, so
@@ -1545,7 +1545,7 @@ pub fn row_highlight(ui: &Ui, palette: &Palette, rect: Rect, color: Color32) {
 
 /// Where in a chat-list row [`row_highlight`] paints its card.
 pub fn row_card(row: Rect) -> Rect {
-    row.shrink2(vec2(8.0, 2.0))
+    row.shrink2(vec2(10.0, 2.0))
 }
 
 /// The card `row_highlight` paints, over `card` itself: the rail's lit and
@@ -2094,19 +2094,19 @@ fn dotted_chip(
     selected: bool,
 ) -> egui::Response {
     let color = if selected {
-        palette.accent
+        palette.text
     } else {
         palette.secondary
     };
     let painter = ui.painter();
-    let text = painter.bidi_layout_no_wrap(label.to_owned(), theme::medium(12.5), color);
+    let text = painter.bidi_layout_no_wrap(label.to_owned(), theme::medium(13.0), color);
     let number = (count > 0)
         .then(|| painter.bidi_layout_no_wrap(count.to_string(), theme::regular(11.5), color));
     let gap = 5.0;
     let dot_width = if dot.is_some() { 8.0 + gap } else { 0.0 };
     let width =
         dot_width + text.size().x + number.as_ref().map_or(0.0, |number| gap + number.size().x);
-    let (rect, response) = ui.allocate_exact_size(vec2(width + 18.0, 28.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(width + 22.0, 31.0), Sense::click());
     theme::reveal_focus(&response);
     theme::focus_outline(ui, response.id, rect, rect.height() / 2.0);
     if ui.is_rect_visible(rect) {
@@ -2138,8 +2138,8 @@ fn dotted_chip(
                 .circle_filled(pos2(rect.left() + 13.0, rect.center().y), 4.0, dot);
         }
         let mut pos = pos2(
-            rect.left() + 9.0 + dot_width,
-            optical_top(&text, rect.center().y, 12.5),
+            rect.left() + 11.0 + dot_width,
+            optical_top(&text, rect.center().y, 13.0),
         );
         let advance = text.size().x + gap;
         ui.painter().galley(pos, text, color);

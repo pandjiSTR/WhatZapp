@@ -316,7 +316,7 @@ fn tab_title(app: &App, page: &Page) -> std::borrow::Cow<'static, str> {
         Page::Calls => crate::i18n::gettext(app.locale, "Calls"),
         Page::Updates => crate::i18n::gettext(app.locale, "Updates"),
         Page::Communities => crate::i18n::gettext(app.locale, "Communities"),
-        _ => crate::i18n::gettext(app.locale, "Chats"),
+        _ => "WhatZapp".into(),
     }
 }
 
@@ -404,7 +404,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         &palette,
         egui::Id::unique("chat-search"),
         &mut text,
-        crate::i18n::gettext(app.locale, "Search").as_ref(),
+        crate::i18n::gettext(app.locale, "Search or start a new chat").as_ref(),
         width,
     )
     .tab_stop(Stop::Search);
@@ -422,6 +422,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
 /// A button on the right of the chat list header's first row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HeaderButton {
+    ScreenPrivacy,
     NewChat,
     NewCall,
     ClearCallLog,
@@ -431,7 +432,7 @@ enum HeaderButton {
 }
 
 /// The size of the header buttons' icons.
-const HEADER_ICON: f32 = 18.0;
+const HEADER_ICON: f32 = 22.0;
 
 /// What the list header's first row needs beside the caption buttons
 /// ZapFast draws: the title and its buttons.
@@ -448,7 +449,7 @@ fn header_buttons(ctx: &egui::Context, calls: bool) -> Vec<HeaderButton> {
     if calls {
         return vec![HeaderButton::NewCall];
     }
-    let mut buttons = vec![HeaderButton::NewChat];
+    let mut buttons = vec![HeaderButton::ScreenPrivacy, HeaderButton::NewChat];
     if !super::narrow(ctx) {
         buttons.push(HeaderButton::HideList);
     }
@@ -481,6 +482,28 @@ fn header_button_row(app: &mut App, ui: &mut egui::Ui, buttons: &[HeaderButton],
     let palette = app.palette;
     for button in buttons {
         match button {
+            HeaderButton::ScreenPrivacy => {
+                let active = app.settings.screen_privacy;
+                let label = if active {
+                    "Turn off screen privacy"
+                } else {
+                    "Turn on screen privacy"
+                };
+                let tooltip = super::keys::label(&format!("{label} (Ctrl+Shift+P)"));
+                if theme::icon_button(
+                    ui,
+                    if active { Icon::EyeOff } else { Icon::Eye },
+                    HEADER_ICON,
+                    if active { palette.accent } else { palette.text },
+                    palette.accent_hover,
+                    &tooltip,
+                )
+                .tab_stop(Stop::ScreenPrivacy)
+                .clicked()
+                {
+                    app.actions.push(Action::ToggleScreenPrivacy);
+                }
+            }
             HeaderButton::NewChat => {
                 // macOS names the key with the button, as its menu does. The
                 // name is the translated "New chat" either way: no catalog
@@ -491,12 +514,13 @@ fn header_button_row(app: &mut App, ui: &mut egui::Ui, buttons: &[HeaderButton],
                 } else {
                     name.into_owned()
                 };
-                if theme::icon_button(
+                if theme::circle_button(
                     ui,
                     Icon::SquarePen,
-                    HEADER_ICON,
-                    palette.secondary,
-                    palette.text,
+                    HEADER_ICON + theme::ICON_BUTTON_PAD,
+                    palette.accent,
+                    palette.accent_hover,
+                    palette.on_accent,
                     tooltip.as_ref(),
                 )
                 .tab_stop(Stop::NewChat)
@@ -811,7 +835,7 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
     }
     let output = widgets::chip_scroll_row(ui, "chat-filters", rtl, |ui| {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = vec2(4.0, 6.0);
+            ui.spacing_mut().item_spacing = vec2(7.0, 6.0);
             for filter in filters {
                 let count = match filter {
                     ChatFilter::All => 0,
@@ -1002,7 +1026,12 @@ fn all_unread_list(app: &mut App, ui: &mut egui::Ui) {
 /// One chat among every account's unread ones, laid out as a chat row is,
 /// with its account's picture on the corner of its avatar.
 fn all_unread_row(app: &App, ui: &mut egui::Ui, row: &crate::app::UnreadRow) -> egui::Response {
-    super::mirror::row(ui, |ui| all_unread_row_ltr(app, ui, row))
+    let mark = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
+    let response = super::mirror::row(ui, |ui| all_unread_row_ltr(app, ui, row));
+    if let Some(mark) = mark {
+        mark.row(ui, response.rect, &app.palette, false);
+    }
+    response
 }
 
 fn all_unread_row_ltr(app: &App, ui: &mut egui::Ui, row: &crate::app::UnreadRow) -> egui::Response {
@@ -1154,6 +1183,7 @@ fn starred_row_ltr(
         12,
     );
     let bubble_height = body.size().y + 12.0;
+    let private_star = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
     let row_id = list_row_id(&message.chat, &message.id);
     let (rect, _) =
         ui.allocate_exact_size(vec2(width, 26.0 + bubble_height + 10.0), Sense::hover());
@@ -1265,6 +1295,9 @@ fn starred_row_ltr(
     } else {
         None
     };
+    if let Some(mark) = private_star {
+        mark.row(ui, rect, palette, false);
+    }
     let popup = egui::Popup::menu(&response)
         .open_memory(open)
         .width(conversation::menu_width(
@@ -1322,6 +1355,14 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     if !app.search.trim().is_empty() {
         results(app, ui);
         return;
+    }
+    if !app.show_archived
+        && app.chat_filter == ChatFilter::All
+        && app.label_filter.is_none()
+        && ui.available_height() > 3.0 * theme::ROW_HEIGHT
+        && app.archived_count() > 0
+    {
+        super::mirror::row(ui, |ui| archive_entry(app, ui));
     }
     // Positions in the account's chats: only the rows on screen are copied,
     // since a row's drawing needs the app mutably.
@@ -1479,6 +1520,49 @@ fn shared_offset_id() -> egui::Id {
 #[cfg(test)]
 pub(crate) fn list_offset_id() -> egui::Id {
     egui::Id::unique("chat-list-offset")
+}
+
+/// A direct route from the unfiltered list. The rail remains available
+/// when the window is short or the list is collapsed.
+fn archive_entry(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
+    let label = crate::i18n::gettext(app.locale, "Archived");
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label.as_ref())
+    });
+    if response.hovered() || response.has_focus() {
+        widgets::row_highlight(ui, &palette, rect, palette.surface_hover);
+    }
+    let y = rect.center().y;
+    let icon = Rect::from_center_size(
+        pos2(rect.left() + row_layout::AVATAR_CENTER, y),
+        Vec2::splat(21.0),
+    );
+    theme::paint_icon(ui, Icon::Archive, icon, 21.0, palette.secondary);
+    ui.painter().bidi_text(
+        pos2(rect.left() + row_layout::TEXT_LEFT, y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        theme::medium(15.0),
+        palette.secondary,
+    );
+    let unread = app.archived_unread();
+    if unread > 0 {
+        ui.painter().bidi_text(
+            pos2(rect.right() - row_layout::RIGHT_INSET, y),
+            egui::Align2::RIGHT_CENTER,
+            unread.to_string(),
+            theme::medium(12.0),
+            palette.accent,
+        );
+    }
+    if response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+    {
+        app.actions.push(Action::ShowArchived(true));
+    }
 }
 
 /// The row the secret code reveals: the only thing the search then shows.
@@ -1771,7 +1855,15 @@ fn section(ui: &mut egui::Ui, palette: &Palette, label: &str) {
 
 /// A message search result. Clicking it opens the chat at that message.
 fn hit_row(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
-    super::mirror::row(ui, |ui| hit_row_ltr(app, ui, hit))
+    let private_hit = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
+    let rect = Rect::from_min_size(
+        ui.cursor().min,
+        vec2(ui.available_width(), theme::ROW_HEIGHT),
+    );
+    super::mirror::row(ui, |ui| hit_row_ltr(app, ui, hit));
+    if let Some(mark) = private_hit {
+        mark.row(ui, rect, &app.palette, false);
+    }
 }
 
 fn hit_row_ltr(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
@@ -2055,7 +2147,17 @@ fn spring_load(app: &mut App, ui: &egui::Ui, chat: &ChatId, row: Rect, card: (Re
 /// A chat's row, mirrored when the interface reads right to left.
 fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     let rtl = app.locale.rtl();
-    super::mirror::mirrored(ui, rtl, |ui| row_ltr(app, ui, chat))
+    let mark = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
+    let response = super::mirror::mirrored(ui, rtl, |ui| row_ltr(app, ui, chat));
+    if let Some(mark) = mark {
+        mark.row(
+            ui,
+            response.rect,
+            &app.palette,
+            app.open_chat.as_ref() == Some(&chat.id),
+        );
+    }
+    response
 }
 
 fn row_ltr(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
@@ -2276,7 +2378,9 @@ fn row_ltr(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     let card = (widgets::row_card(response.rect), theme::RADIUS + 2);
     spring_load(app, ui, &chat.id, response.rect, card);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if let Some((area, prefix, full)) = full_preview {
+    if let Some((area, prefix, full)) = full_preview
+        && !app.settings.screen_privacy
+    {
         // The area answers the pointer where the line is seen.
         let area = super::mirror::place(ui, area);
         full_preview_tooltip(app, ui, &chat.id, area, &prefix, &full);
@@ -2507,18 +2611,18 @@ const MENU_MIN_WIDTH: f32 = 190.0;
 pub(crate) mod row_layout {
     /// The avatar's side, and its centre's distance from the row's left.
     pub const AVATAR: f32 = 48.0;
-    pub const AVATAR_CENTER: f32 = 38.0;
+    pub const AVATAR_CENTER: f32 = 46.0;
     /// Where the name and the line under it start.
-    pub const TEXT_LEFT: f32 = 76.0;
+    pub const TEXT_LEFT: f32 = 84.0;
     /// The room right of the time and the badges.
-    pub const RIGHT_INSET: f32 = 14.0;
+    pub const RIGHT_INSET: f32 = 22.0;
     /// The room between two badges, and between the last one and the line.
     pub const BADGE_GAP: f32 = 6.0;
     /// The top of the name, and of the line under it.
     pub const NAME_TOP: f32 = 14.0;
-    pub const LINE_TOP: f32 = 38.0;
+    pub const LINE_TOP: f32 = 40.0;
     /// The name's and the line's sizes, and the time's.
-    pub const NAME_SIZE: f32 = 14.5;
+    pub const NAME_SIZE: f32 = 15.5;
     pub const LINE_SIZE: f32 = 13.0;
     pub const STAMP_SIZE: f32 = 11.5;
 }
@@ -2795,7 +2899,12 @@ fn compact_locked_id() -> egui::Id {
 /// One avatar in the collapsed chat list: a click opens the chat, hovering
 /// names it, and unread chats carry the same badge as a full row.
 fn compact_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat, reveal: bool) -> egui::Response {
-    super::mirror::row(ui, |ui| compact_row_ltr(app, ui, chat, reveal))
+    let mark = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
+    let response = super::mirror::row(ui, |ui| compact_row_ltr(app, ui, chat, reveal));
+    if let Some(mark) = mark {
+        mark.row(ui, response.rect, &app.palette, false);
+    }
+    response
 }
 
 fn compact_row_ltr(app: &mut App, ui: &mut egui::Ui, chat: &Chat, reveal: bool) -> egui::Response {
@@ -2867,9 +2976,12 @@ fn compact_row_ltr(app: &mut App, ui: &mut egui::Ui, chat: &Chat, reveal: bool) 
         .data_mut(|data| data.insert_temp(compact_chat_id(&chat.id), response.rect));
     let card = (compact_card(response.rect), theme::RADIUS);
     spring_load(app, ui, &chat.id, response.rect, card);
-    let response = response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .bidi_hover_text(title);
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = if app.settings.screen_privacy {
+        response
+    } else {
+        response.bidi_hover_text(title)
+    };
     if response.clicked() {
         app.actions.push(Action::OpenChat(chat.id.clone()));
     }
@@ -3276,7 +3388,7 @@ mod tests {
     /// list beside a chat. Calls, Starred and Settings are in the rail.
     #[test]
     fn header_buttons_follow_the_width() {
-        use HeaderButton::{HideList, NewChat};
+        use HeaderButton::{HideList, NewChat, ScreenPrivacy};
         let buttons = |width: f32| {
             let ctx = egui::Context::default();
             let mut buttons = Vec::new();
@@ -3293,8 +3405,8 @@ mod tests {
             output.textures_delta.clear();
             buttons
         };
-        assert_eq!(buttons(1000.0), [NewChat, HideList]);
-        assert_eq!(buttons(400.0), [NewChat]);
+        assert_eq!(buttons(1000.0), [ScreenPrivacy, NewChat, HideList]);
+        assert_eq!(buttons(400.0), [ScreenPrivacy, NewChat]);
     }
 
     /// The Calls tab's header carries New call, as WhatsApp's Calls pane

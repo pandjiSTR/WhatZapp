@@ -18,19 +18,19 @@ use super::focus::{Stop, TabStop};
 use super::widgets;
 
 /// Width of the rail, on every platform.
-pub const WIDTH: f32 = 52.0;
+pub const WIDTH: f32 = 62.0;
 /// Height of the cell that holds the button bringing the chat list back.
 const CELL: f32 = 48.0;
-/// The lit square behind a destination's icon.
-const PLATE: f32 = 36.0;
+/// Diameter of the active destination disc.
+const PLATE: f32 = 39.0;
 /// A destination's icon.
-const ICON: f32 = 20.0;
+const ICON: f32 = 21.0;
 /// Our avatar at the foot of the rail.
 const AVATAR: f32 = 32.0;
 /// Room around every plate: above the first, between each and the next, below
 /// the avatar, and beside each (the rail is a plate and twice this wide), so a
 /// plate sits as far from the window's top and bottom as from its side.
-const GAP: f32 = 8.0;
+const GAP: f32 = 6.0;
 /// The least room between a destination's count and the rail's right edge.
 const BADGE_MARGIN: f32 = 2.0;
 /// The least height the chats' avatars take. If the rail cannot fit this
@@ -358,9 +358,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, hidden: bool) {
     ui.ctx().data_mut(|data| data.insert_temp(rect_id(), rect));
     // No line between the rail and the list, whose shades tell them apart;
     // beside the conversation the rail ends as the list does.
-    if hidden {
-        widgets::paint_edge_beside(ui, &palette, rect, app.locale.rtl());
-    }
+    widgets::paint_edge_beside(ui, &palette, rect, app.locale.rtl());
 }
 
 /// The button that brings the hidden chat list back.
@@ -499,10 +497,14 @@ fn destination_button(
     });
     if ui.is_rect_visible(plate) {
         let hovered = response.hovered() || response.has_focus();
-        if lit {
-            widgets::highlight_card(ui, palette, plate, palette.surface_active);
-        } else if hovered {
-            widgets::highlight_card(ui, palette, plate, palette.surface_hover);
+        if lit || hovered {
+            let fill = if lit {
+                palette.surface_active
+            } else {
+                palette.surface_hover
+            };
+            ui.painter()
+                .circle_filled(plate.center(), PLATE / 2.0, fill);
         }
         let tint = if lit || hovered {
             palette.text

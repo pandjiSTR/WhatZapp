@@ -705,6 +705,16 @@ fn sections(app: &App) -> Vec<Section> {
     );
 
     let mut privacy = Section::new(translated(locale, "Privacy"));
+    privacy.toggle(
+        translated(locale, "Screen privacy"),
+        keyed(translated(locale, "Mask chat rows, names and message bubbles. Ctrl+Shift+P toggles this. Other screens and notifications stay visible.")),
+        |settings| &mut settings.screen_privacy,
+    );
+    privacy.toggle(
+        translated(locale, "Reveal on hover"),
+        translated(locale, "With screen privacy on, reveal only the item under the pointer while this window has focus."),
+        |settings| &mut settings.privacy_hover,
+    );
     let receipts_note = if app.account_receipts_off {
         translated(locale, "Off for your account, so only groups get them.")
     } else {
@@ -1064,7 +1074,7 @@ fn sections(app: &App) -> Vec<Section> {
     let mut about_section = Section::new(translated(locale, "About"));
     about_section.block(
         vec![
-            "ZapFast".into(),
+            "WhatZapp".into(),
             translated(locale, "Keyboard shortcuts"),
             translated(locale, "Source code"),
         ],
@@ -1800,12 +1810,12 @@ fn section(
     add_contents: impl FnOnce(&mut egui::Ui),
 ) {
     ui.add_space(12.0);
-    theme::text(ui, title, theme::bold(18.0), palette.text);
+    theme::text(ui, title, theme::semibold(16.0), palette.accent);
     ui.add_space(8.0);
     Frame::new()
-        .fill(theme::blend(palette.panel, palette.surface, 0.5))
+        .fill(theme::blend(palette.panel, palette.surface, 0.32))
         .stroke(Stroke::new(1.0, palette.outline))
-        .corner_radius(CornerRadius::same(theme::RADIUS + 2))
+        .corner_radius(CornerRadius::same(16))
         // Every row ends with its own gap, so the bottom margin is smaller.
         .inner_margin(Margin {
             left: 20,

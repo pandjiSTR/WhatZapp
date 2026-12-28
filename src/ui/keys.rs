@@ -120,6 +120,30 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
     if ctx.input_mut(take_quit) {
         app.actions.push(Action::Quit);
     }
+    // Consume repeats without toggling back while the shortcut is held.
+    if ctx.input_mut(|input| {
+        let mut toggle = false;
+        input.events.retain(|event| {
+            if let egui::Event::Key {
+                key: Key::P,
+                pressed: true,
+                repeat,
+                modifiers,
+                ..
+            } = event
+                && modifiers.command
+                && modifiers.shift
+                && !modifiers.alt
+            {
+                toggle |= !repeat;
+                return false;
+            }
+            true
+        });
+        toggle
+    }) {
+        app.actions.push(Action::ToggleScreenPrivacy);
+    }
     if app.camera.is_some() {
         camera_keys(app, ctx);
         return;
@@ -1421,6 +1445,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Ctrl+N", "New chat or message yourself"),
     ("Ctrl+E", "Archive or unarchive the open chat"),
+    ("Ctrl+Shift+P", "Toggle screen privacy"),
     ("Ctrl+Shift+A", "Switch to the next linked number"),
     (
         "Ctrl+V",
@@ -1514,6 +1539,7 @@ pub fn does(locale: crate::i18n::Locale, what: &'static str) -> std::borrow::Cow
         "Archive or unarchive the open chat" => {
             gettext(locale, "Archive or unarchive the open chat")
         }
+        "Toggle screen privacy" => gettext(locale, "Toggle screen privacy"),
         "Switch to the next linked number" => gettext(locale, "Switch to the next linked number"),
         "Paste text, or stage a picture from the clipboard" => {
             gettext(locale, "Paste text, or stage a picture from the clipboard")
@@ -2867,8 +2893,20 @@ mod tests {
         survived
     }
 
-    /// Ctrl+Q (Command+Q on macOS) quits, with or without Shift, while Alt
-    /// (Ctrl+Alt+Q, AltGr+Q) leaves the press for the focused text field.
+    #[test]
+    fn screen_privacy_shortcut_leaves_plain_print_alone() {
+        let (_root, mut app, _) = app_with_chats(1);
+        let ctx = egui::Context::default();
+        assert!(press(&mut app, &ctx, Key::P, Modifiers::COMMAND));
+        assert!(!press(
+            &mut app,
+            &ctx,
+            Key::P,
+            Modifiers::COMMAND | Modifiers::SHIFT
+        ));
+        assert!(app.actions.contains(&Action::ToggleScreenPrivacy));
+    }
+
     #[test]
     fn alt_q_never_quits_but_the_quit_shortcut_still_does() {
         let (_root, mut app, _) = app_with_chats(1);

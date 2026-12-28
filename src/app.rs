@@ -1216,7 +1216,7 @@ pub struct App {
     /// its command line tool.
     #[cfg(test)]
     test_raised: bool,
-    /// Whether the tray menu offers "Lock ZapFast": whether an app lock
+    /// Whether the tray menu offers "Lock WhatZapp": whether an app lock
     /// password was set when it last changed.
     tray_lockable: bool,
     /// The language the tray menu was last said in. When the interface's
@@ -1648,6 +1648,7 @@ const QUIT_WAIT: Duration = Duration::from_secs(10);
 
 const TRAY_SHOW: &str = "show";
 const TRAY_LOCK: &str = "lock";
+const TRAY_PRIVACY: &str = "screen-privacy";
 const TRAY_QUIT: &str = "quit";
 
 /// Whether the tray's `Event::Show` is a click on the tray icon, which should
@@ -1673,6 +1674,7 @@ fn tray_action(event: fastframe_tray::Event, window_hidden: bool) -> Option<Acti
         Event::Toggle | Event::Menu(TRAY_SHOW) if window_hidden => Action::ShowWindow,
         Event::Toggle | Event::Menu(TRAY_SHOW) => Action::HideWindow,
         Event::Menu(TRAY_LOCK) => Action::LockApp,
+        Event::Menu(TRAY_PRIVACY) => Action::ToggleScreenPrivacy,
         Event::Menu(TRAY_QUIT) => Action::Quit,
         Event::Menu(_) => return None,
         _ => return None,
@@ -1683,7 +1685,7 @@ fn tray_action(event: fastframe_tray::Event, window_hidden: bool) -> Option<Acti
 /// to lock it while an app lock password is set, and to quit. The title and
 /// the menu never name a chat, so they are safe while locked.
 ///
-/// "Lock ZapFast" is always in the menu, hidden without a password;
+/// "Lock WhatZapp" is always in the menu, hidden without a password;
 /// `App::sync_tray` shows or hides it as the password is set or removed, and
 /// says the menu in the interface's language.
 fn tray_config(lockable: bool, locale: crate::i18n::Locale) -> fastframe_tray::Config {
@@ -1691,15 +1693,16 @@ fn tray_config(lockable: bool, locale: crate::i18n::Locale) -> fastframe_tray::C
     use fastframe_tray::MenuItem;
     fastframe_tray::Config {
         id: "zapfast",
-        title: "ZapFast".into(),
+        title: "WhatZapp".into(),
         icon: crate::util::app_icon_rgba,
         template_icon: Some(crate::util::tray_template_rgba),
         // The icon changes with the unread count, which a host that has the
         // installed icon's name would draw instead.
         themed_icon: false,
         menu: vec![
-            MenuItem::action(TRAY_SHOW, gettext(locale, "Show or hide ZapFast")),
-            MenuItem::action(TRAY_LOCK, gettext(locale, "Lock ZapFast")).visible(lockable),
+            MenuItem::action(TRAY_SHOW, gettext(locale, "Show or hide WhatZapp")),
+            MenuItem::action(TRAY_LOCK, gettext(locale, "Lock WhatZapp")).visible(lockable),
+            MenuItem::action(TRAY_PRIVACY, gettext(locale, "Toggle screen privacy")),
             MenuItem::Separator,
             MenuItem::action(TRAY_QUIT, gettext(locale, "Quit")),
         ],
@@ -3009,7 +3012,7 @@ impl App {
         self.tray_badge = 0;
     }
 
-    /// Offers "Lock ZapFast" in the tray exactly while an app lock password
+    /// Offers "Lock WhatZapp" in the tray exactly while an app lock password
     /// is set, so setting or removing one changes the menu at once, says the
     /// menu again when the interface's language changes, and makes the item
     /// when the setting that wants it is turned on.
@@ -3036,9 +3039,13 @@ impl App {
         {
             tray.set_label(
                 TRAY_SHOW,
-                crate::i18n::gettext(locale, "Show or hide ZapFast"),
+                crate::i18n::gettext(locale, "Show or hide WhatZapp"),
             );
-            tray.set_label(TRAY_LOCK, crate::i18n::gettext(locale, "Lock ZapFast"));
+            tray.set_label(TRAY_LOCK, crate::i18n::gettext(locale, "Lock WhatZapp"));
+            tray.set_label(
+                TRAY_PRIVACY,
+                crate::i18n::gettext(locale, "Toggle screen privacy"),
+            );
             tray.set_label(TRAY_QUIT, crate::i18n::gettext(locale, "Quit"));
         }
         self.tray_locale = locale;
@@ -12457,6 +12464,11 @@ impl App {
                 self.search.clear();
                 self.search_hits.clear();
                 self.mark_settings_dirty();
+            }
+            Action::ToggleScreenPrivacy => {
+                self.settings.screen_privacy = !self.settings.screen_privacy;
+                self.mark_settings_dirty();
+                ctx.request_repaint();
             }
             Action::SettingsChanged => self.mark_settings_dirty(),
             Action::SetAccountPrivacy { kind, choice } => {
@@ -25039,6 +25051,19 @@ mod tests {
     }
 
     #[test]
+    fn screen_privacy_uses_the_same_action_in_the_tray_and_window() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let action =
+            super::tray_action(fastframe_tray::Event::Menu(super::TRAY_PRIVACY), false).unwrap();
+        assert!(!app.settings.screen_privacy);
+        app.apply(action, &ctx);
+        assert!(app.settings.screen_privacy);
+        app.apply(Action::ToggleScreenPrivacy, &ctx);
+        assert!(!app.settings.screen_privacy);
+    }
+
+    #[test]
     fn tray_clicks_show_hide_and_quit() {
         use fastframe_tray::Event;
         assert!(matches!(
@@ -25068,9 +25093,10 @@ mod tests {
             assert_eq!(
                 super::tray_config(lockable, crate::i18n::Locale::default()).menu,
                 [
-                    fastframe_tray::MenuItem::action(super::TRAY_SHOW, "Show or hide ZapFast"),
-                    fastframe_tray::MenuItem::action(super::TRAY_LOCK, "Lock ZapFast")
+                    fastframe_tray::MenuItem::action(super::TRAY_SHOW, "Show or hide WhatZapp"),
+                    fastframe_tray::MenuItem::action(super::TRAY_LOCK, "Lock WhatZapp")
                         .visible(lockable),
+                    fastframe_tray::MenuItem::action(super::TRAY_PRIVACY, "Toggle screen privacy"),
                     fastframe_tray::MenuItem::Separator,
                     fastframe_tray::MenuItem::action(super::TRAY_QUIT, "Quit"),
                 ]
@@ -25089,13 +25115,17 @@ mod tests {
             [
                 fastframe_tray::MenuItem::action(
                     super::TRAY_SHOW,
-                    crate::i18n::gettext(Locale::Dutch, "Show or hide ZapFast")
+                    crate::i18n::gettext(Locale::Dutch, "Show or hide WhatZapp")
                 ),
                 fastframe_tray::MenuItem::action(
                     super::TRAY_LOCK,
-                    crate::i18n::gettext(Locale::Dutch, "Lock ZapFast")
+                    crate::i18n::gettext(Locale::Dutch, "Lock WhatZapp")
                 )
                 .visible(false),
+                fastframe_tray::MenuItem::action(
+                    super::TRAY_PRIVACY,
+                    crate::i18n::gettext(Locale::Dutch, "Toggle screen privacy")
+                ),
                 fastframe_tray::MenuItem::Separator,
                 fastframe_tray::MenuItem::action(
                     super::TRAY_QUIT,
@@ -25110,7 +25140,7 @@ mod tests {
         assert_eq!(app.tray_locale, Locale::Dutch);
     }
 
-    /// The tray offers "Lock ZapFast" as soon as a password is set and stops
+    /// The tray offers "Lock WhatZapp" as soon as a password is set and stops
     /// as soon as it is removed, not at the next start.
     #[test]
     fn the_tray_offers_the_lock_while_a_password_is_set() {

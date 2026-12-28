@@ -9,24 +9,29 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-demo-${{ github.ref }}
+  group: whatzapp-preview-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       TARGET: x86_64-pc-windows-msvc
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/cache/restore@v4
+        id: dependencies
+        with:
+          path: target
+          key: windows-demo-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
       - name: Build offline demo using rust-toolchain.toml
-        env:
-          CARGO_INCREMENTAL: '0'
-          CARGO_PROFILE_DEV_DEBUG: '0'
-          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --locked --features demo --bin zapfast --target $env:TARGET
 
       - name: Check demo support and package Windows files
@@ -40,7 +45,7 @@ jobs:
           }
           New-Item -ItemType Directory -Path dist/demo -Force
           Copy-Item $binary, LICENSE, THIRD-PARTY-NOTICES.md dist/demo
-          '@start "" "%~dp0zapfast.exe" --demo' | Set-Content -Encoding ascii 'dist/demo/WhatZapp Demo.cmd'
+          '@start "" "%~dp0zapfast.exe" --demo --demo-page dark,accounts-closed' | Set-Content -Encoding ascii 'dist/demo/WhatZapp Demo.cmd'
           Get-FileHash $binary -Algorithm SHA256 | Format-List
 
       - uses: actions/upload-artifact@v7
@@ -49,3 +54,16 @@ jobs:
           path: dist/demo/
           if-no-files-found: error
           retention-days: 14
+
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.dependencies.outputs.cache-hit != 'true' && hashFiles('target/.rustc_info.json') != '' }}
+        with:
+          path: target
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Screen privacy checks
+        run: cargo test --locked --lib --features demo screen_privacy
+      - name: All demo and layout tests
+        run: cargo test --locked --all-targets --all-features

@@ -4467,6 +4467,8 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
             // One pinned message: its line under the chat header and its mark
             // on the bubble.
             "pinned" => pin_sample(app),
+            "dark" => app.settings.theme = ThemeChoice::Dark,
+            "screen-privacy" => app.settings.screen_privacy = true,
             "light" => {
                 app.settings.theme = ThemeChoice::Light;
             }
@@ -31696,6 +31698,7 @@ mod tests {
                 Stop::Locked,
                 Stop::Settings,
                 Stop::Profile,
+                Stop::ScreenPrivacy,
                 Stop::NewChat,
                 Stop::Sidebar,
                 Stop::Search,
@@ -35794,10 +35797,9 @@ mod rail_tests {
         assert!(!app.show_archived && Destination::Chats.lit(&app));
     }
 
-    /// The rail is one shade darker than the list in every palette, light,
-    /// dark and the Messages theme's.
+    /// A distinct rail in both modes, lifted off graphite in dark mode.
     #[test]
-    fn the_rail_is_a_shade_darker_than_the_list() {
+    fn rail_contrast_follows_the_two_default_surfaces() {
         let luma = |color: egui::Color32| {
             u32::from(color.r()) + u32::from(color.g()) + u32::from(color.b())
         };
@@ -35805,7 +35807,11 @@ mod rail_tests {
             crate::theme::Palette::light(),
             crate::theme::Palette::dark(),
         ] {
-            assert!(luma(palette.rail()) < luma(palette.sidebar()));
+            if palette.dark {
+                assert!(luma(palette.rail()) > luma(palette.sidebar()));
+            } else {
+                assert!(luma(palette.rail()) < luma(palette.sidebar()));
+            }
             assert!(palette.rail().a() >= palette.sidebar().a());
         }
     }
@@ -35828,7 +35834,11 @@ mod rail_tests {
         };
         for macos in [false, true] {
             let (_app, ctx) = open("chat", macos);
-            assert_eq!(in_header(&ctx), [Stop::NewChat, Stop::Sidebar], "{macos}");
+            assert_eq!(
+                in_header(&ctx),
+                [Stop::ScreenPrivacy, Stop::NewChat, Stop::Sidebar],
+                "{macos}"
+            );
             let (_app, ctx) = open("starred", macos);
             assert_eq!(in_header(&ctx), [Stop::Back], "{macos}");
             let (_app, ctx) = open("calls", macos);

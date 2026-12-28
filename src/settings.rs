@@ -445,6 +445,10 @@ pub struct Settings {
     /// drivers a frameless window shows a black band at the top and its
     /// clicks land below where they are drawn (Spotifast #348, #554).
     pub custom_titlebar: bool,
+    /// Mask the chat list and conversation while sharing the screen.
+    pub screen_privacy: bool,
+    /// Reveal just the item under the pointer in a focused window.
+    pub privacy_hover: bool,
     /// Interface language. `None` follows the operating system's locale.
     pub interface_language: Option<crate::i18n::Locale>,
     /// Filename of the selected local JSON palette.
@@ -712,13 +716,15 @@ impl Default for Settings {
             messages_theme: false,
             font: FontChoice::System,
             custom_titlebar: false,
+            screen_privacy: false,
+            privacy_hover: true,
             interface_language: None,
             custom_theme: None,
             custom_theme_cache: None,
             system_theme_cache: None,
             theme_written: Written::default(),
             zoom: 1.0,
-            sidebar_width: 300.0,
+            sidebar_width: 356.0,
             search_pane_width: 380.0,
             info_pane_width: 380.0,
             enter_sends: true,

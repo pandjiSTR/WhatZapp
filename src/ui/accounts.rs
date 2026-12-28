@@ -37,6 +37,7 @@ pub fn avatar_button(app: &mut App, ui: &mut egui::Ui, size: f32) -> egui::Respo
         .unwrap_or_else(|| gettext(app.locale, "You").into_owned());
     let picture = app.avatar(&me);
     let label = gettext(app.locale, "Switch account");
+    let mask = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
     let response = ui
         .push_id(button_id(), |ui| {
             widgets::clickable_avatar(ui, &palette, &name, &me, size, picture.as_deref(), &label)
@@ -44,6 +45,9 @@ pub fn avatar_button(app: &mut App, ui: &mut egui::Ui, size: f32) -> egui::Respo
         .inner;
     #[cfg(any(test, feature = "demo"))]
     super::focus::name_button(ui.ctx(), &label, response.id);
+    if let Some(mark) = mask {
+        mark.row(ui, response.rect, &palette, false);
+    }
     let elsewhere = app.unread_chat_count_elsewhere();
     if elsewhere > 0 {
         // Ringed in the panel colour so it reads on any picture.
@@ -57,7 +61,11 @@ pub fn avatar_button(app: &mut App, ui: &mut egui::Ui, size: f32) -> egui::Respo
         (None, false) => name.clone(),
     };
     let response = response
-        .bidi_hover_text(tooltip)
+        .bidi_hover_text(if app.settings.screen_privacy {
+            label.into_owned()
+        } else {
+            tooltip
+        })
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if let Some(step) = wheel_step(app, ui, &response) {
         app.actions.push(Action::CycleAccount(step));
@@ -150,6 +158,13 @@ fn menu(app: &mut App, button: &egui::Response) {
         // so it shows what changed.
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
+            let heading = if app.has_several_accounts() {
+                super::keys::label("Accounts  ·  Ctrl+Shift+A")
+            } else {
+                gettext(app.locale, "Accounts").into_owned()
+            };
+            theme::text(ui, &heading, theme::semibold(13.0), palette.secondary);
+            ui.add_space(4.0);
             for entry in &entries {
                 match account_row(app, ui, entry) {
                     Some(RowClick::Bell) => app.actions.push(Action::SetAccountNotifications(
@@ -229,6 +244,7 @@ fn account_row(app: &App, ui: &mut egui::Ui, entry: &Entry) -> Option<RowClick> 
             };
             ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
         }
+        let mask = super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
         let avatar = Rect::from_center_size(
             pos2(rect.left() + 8.0 + ROW_AVATAR / 2.0, rect.center().y),
             Vec2::splat(ROW_AVATAR),
@@ -303,6 +319,9 @@ fn account_row(app: &App, ui: &mut egui::Ui, entry: &Entry) -> Option<RowClick> 
         y += name_height + 1.0;
         if let Some(detail) = detail {
             ui.painter().galley(pos2(x, y), detail, palette.secondary);
+        }
+        if let Some(mark) = mask {
+            mark.row(ui, rect, &palette, entry.current);
         }
     }
     let bell_clicked = bell.clicked();

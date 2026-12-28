@@ -86,27 +86,27 @@ impl Palette {
     pub fn dark() -> Self {
         Self {
             dark: true,
-            window: Color32::from_rgb(0x0b, 0x14, 0x1a),
-            panel: Color32::from_rgb(0x11, 0x1b, 0x21),
-            surface: Color32::from_rgb(0x20, 0x2c, 0x33),
-            surface_hover: Color32::from_rgb(0x2a, 0x39, 0x42),
-            surface_active: Color32::from_rgb(0x35, 0x44, 0x4d),
-            outline: Color32::from_rgb(0x22, 0x2d, 0x34),
-            text: Color32::from_rgb(0xe9, 0xed, 0xef),
+            window: Color32::from_rgb(0x16, 0x17, 0x17),
+            panel: Color32::from_rgb(0x16, 0x17, 0x17),
+            surface: Color32::from_rgb(0x2e, 0x2f, 0x2f),
+            surface_hover: Color32::from_rgb(0x23, 0x25, 0x25),
+            surface_active: Color32::from_rgb(0x30, 0x32, 0x32),
+            outline: Color32::from_rgb(0x34, 0x36, 0x36),
+            text: Color32::from_rgb(0xfa, 0xfa, 0xfa),
             // Secondary and dim text reach WCAG AA (4.5:1) on the window,
             // panel, surface, and menu colours.
-            secondary: Color32::from_rgb(0x97, 0xa5, 0xae),
-            dim: Color32::from_rgb(0x8a, 0x98, 0x9f),
-            accent: Color32::from_rgb(0x00, 0xa8, 0x84),
-            accent_hover: Color32::from_rgb(0x06, 0xcf, 0x9c),
-            on_accent: Color32::from_rgb(0x0b, 0x14, 0x1a),
+            secondary: Color32::from_rgb(0xb4, 0xb8, 0xb7),
+            dim: Color32::from_rgb(0xa2, 0xa7, 0xa6),
+            accent: Color32::from_rgb(0x21, 0xc0, 0x63),
+            accent_hover: Color32::from_rgb(0x43, 0xd7, 0x7d),
+            on_accent: Color32::from_rgb(0x0b, 0x20, 0x16),
             danger: Color32::from_rgb(0xf1, 0x5c, 0x6d),
             warning: Color32::from_rgb(0xff, 0xd2, 0x79),
-            overlay: Color32::from_rgb(0x23, 0x31, 0x38),
+            overlay: Color32::from_rgb(0x24, 0x26, 0x26),
             shadow: Color32::from_black_alpha(140),
-            chat: Color32::from_rgb(0x0b, 0x14, 0x1a),
-            bubble_in: Color32::from_rgb(0x20, 0x2c, 0x33),
-            bubble_out: Color32::from_rgb(0x00, 0x5c, 0x4b),
+            chat: Color32::from_rgb(0x16, 0x17, 0x17),
+            bubble_in: Color32::from_rgb(0x24, 0x26, 0x26),
+            bubble_out: Color32::from_rgb(0x14, 0x4d, 0x37),
             link: Color32::from_rgb(0x53, 0xbd, 0xeb),
             read: Color32::from_rgb(0x53, 0xbd, 0xeb),
             focus: None,
@@ -185,12 +185,12 @@ impl Palette {
     pub fn light() -> Self {
         Self {
             dark: false,
-            window: Color32::from_rgb(0xf0, 0xf2, 0xf5),
+            window: Color32::from_rgb(0xf7, 0xf8, 0xf8),
             panel: Color32::from_rgb(0xff, 0xff, 0xff),
-            surface: Color32::from_rgb(0xf0, 0xf2, 0xf5),
-            surface_hover: Color32::from_rgb(0xe6, 0xe9, 0xec),
-            surface_active: Color32::from_rgb(0xd9, 0xdd, 0xe1),
-            outline: Color32::from_rgb(0xe9, 0xed, 0xef),
+            surface: Color32::from_rgb(0xf5, 0xf6, 0xf6),
+            surface_hover: Color32::from_rgb(0xf3, 0xf5, 0xf5),
+            surface_active: Color32::from_rgb(0xec, 0xee, 0xee),
+            outline: Color32::from_rgb(0xe4, 0xe7, 0xe7),
             text: Color32::from_rgb(0x11, 0x1b, 0x21),
             // Secondary and dim text reach WCAG AA (4.5:1) on the window,
             // panel, surface, chat, and menu colours. The accent is the green
@@ -198,14 +198,14 @@ impl Palette {
             // under white button labels.
             secondary: Color32::from_rgb(0x51, 0x5f, 0x67),
             dim: Color32::from_rgb(0x63, 0x6b, 0x72),
-            accent: Color32::from_rgb(0x00, 0x80, 0x69),
-            accent_hover: Color32::from_rgb(0x00, 0x6e, 0x5a),
+            accent: Color32::from_rgb(0x08, 0x78, 0x46),
+            accent_hover: Color32::from_rgb(0x05, 0x61, 0x39),
             on_accent: Color32::WHITE,
             danger: Color32::from_rgb(0xea, 0x00, 0x38),
             warning: Color32::from_rgb(0xa0, 0x6b, 0x00),
             overlay: Color32::from_rgb(0xff, 0xff, 0xff),
             shadow: Color32::from_black_alpha(LIGHT_SHADOW_ALPHA),
-            chat: Color32::from_rgb(0xef, 0xea, 0xe2),
+            chat: Color32::from_rgb(0xf5, 0xf1, 0xeb),
             bubble_in: Color32::from_rgb(0xff, 0xff, 0xff),
             bubble_out: Color32::from_rgb(0xd9, 0xfd, 0xd3),
             link: Color32::from_rgb(0x02, 0x7e, 0xb5),
@@ -249,12 +249,17 @@ impl Palette {
         }
     }
 
-    /// The navigation rail's background: the chat list's, one shade darker,
+    /// The navigation rail stays distinct from the list,
     /// so the two read as separate columns without a line between them. A
     /// translucent sidebar darkens the same way, with a little more of it
     /// opaque.
     pub fn rail(&self) -> Color32 {
         let sidebar = self.sidebar();
+        // The graphite rail is slightly lighter than the near-black chat list.
+        // Custom palettes and the translucent Messages theme keep their own shading.
+        if !self.vibrant() && self.dark && sidebar == Self::dark().panel {
+            return Color32::from_rgb(0x1d, 0x1f, 0x1f);
+        }
         let shade = if self.dark {
             DARK_RAIL_SHADE
         } else {
@@ -630,7 +635,7 @@ fn hsl(hue: f32, saturation: f32, lightness: f32) -> Color32 {
 pub const RADIUS: u8 = 8;
 pub const RADIUS_SMALL: u8 = 4;
 pub const FOCUS_STROKE_WIDTH: f32 = 1.0;
-pub const ROW_HEIGHT: f32 = 68.0;
+pub const ROW_HEIGHT: f32 = 72.0;
 pub const TOP_BAR_HEIGHT: f32 = 60.0;
 
 pub fn regular(size: f32) -> egui::FontId {

@@ -51,6 +51,7 @@ pub enum Stop {
     Profile,
     Back,
     ClearCallLog,
+    ScreenPrivacy,
     NewChat,
     Sidebar,
     Search,

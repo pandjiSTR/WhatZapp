@@ -31,6 +31,7 @@ pub mod pane;
 pub mod picker;
 pub mod polls;
 pub mod rail;
+mod screen_privacy;
 pub mod settings;
 pub mod update;
 pub mod updates;

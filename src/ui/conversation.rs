@@ -33,7 +33,7 @@ const BODY_SIZE: f32 = widgets::MESSAGE_TEXT_SIZE;
 /// bubbles 3, Messages' own spacing on the Mac
 /// (`CKUIBehaviorMac.balloonNonContiguousSpace` and
 /// `balloonContiguousSpace`).
-const RUN_GAP: f32 = 5.0;
+const RUN_GAP: f32 = 8.0;
 /// How much of the transcript's width a bubble may take in the Messages
 /// style (`CKUIBehaviorMac.balloonMaxWidthPercent`), and in WhatsApp's.
 const MESSAGES_WIDTH_SHARE: f32 = 0.65;
@@ -539,6 +539,8 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                 let right_controls = controls_width(buttons, palette.vibrant()) + extra;
                 // On a vibrant window the name and the buttons sit on glass
                 // pills, drawn beneath them once they are measured.
+                let private_header =
+                    super::screen_privacy::Mask::from_settings(&app.settings).begin(ui);
                 let name_pill = ui.painter().add(egui::Shape::Noop);
                 let mut text = Rect::NOTHING;
                 let mut avatar = Rect::NOTHING;
@@ -684,6 +686,9 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                     );
                     ui.painter()
                         .set(name_pill, glass(&palette, glass_rect, NAME_GLASS_RADIUS));
+                }
+                if let Some(mark) = private_header {
+                    mark.row(ui, block.rect, &palette, false);
                 }
                 let block = ui
                     .interact(
@@ -1592,10 +1597,10 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
             Frame::new()
                 .fill(Color32::TRANSPARENT)
                 .inner_margin(Margin {
-                    left: 8,
-                    right: 8,
+                    left: 12,
+                    right: 12,
                     top: COMPOSER_TOP,
-                    bottom: 8,
+                    bottom: 12,
                 }),
         )
         .show(ui, |ui| {
@@ -1838,13 +1843,13 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
                 // the left.
                 super::mirror::start_to_end(app.locale.rtl(), Align::Max),
                 |ui| {
-                // The plus sits in the field's rounded left end, centred as
+                // The attachment button sits in the field's rounded left end, centred as
                 // the send button is in the right one.
                 ui.add_space((line / 2.0 - PLUS_EDGE / 2.0).max(0.0));
                 if app.editing.is_none() {
                     let tools = last_line(ui, line, |ui| theme::icon_button(
                         ui,
-                        Icon::Plus,
+                        Icon::Paperclip,
                         22.0,
                         if app.composer_tools_open {
                             palette.accent
@@ -1856,11 +1861,11 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
                     ))
                     .tab_stop(Stop::Attach);
                     composer_tools_menu(app, chat, &tools);
-                    // Plus and emoji sit close together, as a pair.
+                    // Attach and emoji sit close together, as a pair.
                     ui.add_space(COMPOSER_PAIR_GAP - ui.spacing().item_spacing.x);
                     let smile = last_line(ui, line, |ui| theme::icon_button(
                         ui,
-                        Icon::Smile,
+                        Icon::Sticker,
                         22.0,
                         if app.picker.is_some() {
                             palette.accent
@@ -2365,7 +2370,7 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
 const COMPOSER_TOP: i8 = 2;
 
 /// Corner radius of the composer's rounded field.
-const COMPOSER_RADIUS: u8 = 24;
+const COMPOSER_RADIUS: u8 = 26;
 /// Padding around the text of a one-line composer row. The row, and the send
 /// and record button, are one text line plus this; the controls are centred
 /// on it.
@@ -2374,11 +2379,11 @@ const COMPOSER_PADDING: f32 = 14.0;
 /// would stretch it and pull the text off its centre.
 const COMPOSER_CONTROL: f32 = 36.0;
 /// Space between the composer's rounded field and the buttons at its ends.
-const COMPOSER_INSET: i8 = 2;
+const COMPOSER_INSET: i8 = 6;
 /// Space between the plus and emoji buttons' hit areas. Each area pads its
 /// 22-point icon by six points a side, so this leaves eight between the
 /// icons, a pair.
-const COMPOSER_PAIR_GAP: f32 = -4.0;
+const COMPOSER_PAIR_GAP: f32 = 2.0;
 /// From the emoji button's edge to the text. The plus's glyph leaves more of
 /// its box empty than the round emoji's, so this is wider than the pair's
 /// gap: at it, the text starts as far from the emoji's ink as the emoji
@@ -3367,6 +3372,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
     let palette = app.palette;
     // Taken up front: `names_or` below borrows the rest of `app` for the
     // whole function, so a pending scroll must come out before that.
+    let privacy = super::screen_privacy::Mask::from_settings(&app.settings);
     let pending_scroll = app.scroll_page.take();
     // A scroll gesture that began over the messages stays with them when
     // the pointer drifts off (#274), taken here for the same reason.
@@ -3888,7 +3894,9 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
             let side = if palette.bubbles == theme::BubbleStyle::Messages {
                 MESSAGES_SIDE_MARGIN
             } else {
-                WHATSAPP_SIDE_MARGIN
+                // Leave breathing room on a wide desktop without squeezing split panes.
+                let gutter = (ui.available_width() * 0.055).round();
+                gutter.clamp(f32::from(WHATSAPP_SIDE_MARGIN), 76.0) as i8
             };
             let measured = Frame::new()
                 .inner_margin(Margin::symmetric(side, 10))
@@ -3907,7 +3915,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                             .with_min_x(row_left)
                             .with_max_x(row_left + row_width)
                     };
-                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.spacing_mut().item_spacing.y = 2.0;
                     if under > 0.0 {
                         ui.add_space(under);
                     }
@@ -4143,6 +4151,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                                 let band = selection.as_ref().map(|_| {
                                     (ui.painter().add(egui::Shape::Noop), ui.cursor().top())
                                 });
+                                let private_message = privacy.begin(ui);
                                 let response = if selection.is_some() {
                                     ui.horizontal_top(|ui| {
                                         ui.add_space(SELECT_GUTTER);
@@ -4177,6 +4186,10 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                                         &mut actions,
                                     )
                                 };
+                                if let (Some(mark), Some(bubble)) = (private_message, response.as_ref()) {
+                                    let fill = if message.from_me { palette.bubble_out } else { palette.bubble_in };
+                                    mark.bubble(ui, bubble.rect, fill, palette.text);
+                                }
                                 if keep_place.as_deref() == Some(message.id.as_str())
                                     && let Some(rect) = ui.ctx().data(|data| {
                                         data.get_temp::<egui::Rect>(
